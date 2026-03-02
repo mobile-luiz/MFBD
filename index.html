@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>PricingPro - Orçamentos Inteligentes com Google Sheets</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Carregando...</div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Tela de Login -->
+    <div class="login-container" id="loginContainer">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="login-logo">📊</div>
+                <h1>PricingPro</h1>
+                <p>Faça login para acessar o sistema</p>
+            </div>
+            
+            <div class="login-form">
+                <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <div class="input-wrapper">
+                        <span class="input-icon">✉️</span>
+                        <input type="email" class="with-icon" id="loginEmail" placeholder="seu@email.com" value="admin@pricingpro.com">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Senha</label>
+                    <div class="input-wrapper">
+                        <span class="input-icon">🔒</span>
+                        <input type="password" class="with-icon" id="loginSenha" placeholder="••••••••" value="admin123">
+                    </div>
+                </div>
+                
+                <div class="login-options">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="lembrarLogin"> Lembrar-me
+                    </label>
+                    <a href="#" class="forgot-password" onclick="recuperarSenha()">Esqueceu a senha?</a>
+                </div>
+                
+                <button class="btn btn-login" onclick="fazerLogin()">
+                    <span>🔓</span> Entrar no Sistema
+                </button>
+                
+                <div class="login-footer">
+                    <p>Demonstração: admin@pricingpro.com / admin123</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Edição de Usuários (Admin) -->
+    <div class="modal-overlay" id="modalUsuarios">
+        <div class="modal-content modal-lg">
+            <div class="modal-header">
+                <h2>
+                    <span>👥</span>
+                    Gerenciar Usuários
+                </h2>
+                <button class="modal-close" onclick="fecharModalUsuarios()">×</button>
+            </div>
+
+            <div class="users-grid" id="usersGrid">
+                <!-- Cabeçalho -->
+                <div class="edit-row header">
+                    <div>Nome</div>
+                    <div>Email</div>
+                    <div>Perfil</div>
+                    <div>Status</div>
+                    <div>Ações</div>
+                </div>
+                
+                <!-- Linhas serão inseridas via JavaScript -->
+            </div>
+
+            <div style="display: flex; gap: 10px; justify-content: space-between; margin-top: 20px;">
+                <button class="btn btn-success" onclick="adicionarUsuario()">
+                    <span>➕</span> Novo Usuário
+                </button>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn" onclick="fecharModalUsuarios()">Cancelar</button>
+                    <button class="btn btn-primary" onclick="salvarUsuarios()">
+                        <span>💾</span>
+                        Salvar Alterações
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Edição de Custos -->
+    <div class="modal-overlay" id="modalEdicao">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>
+                    <span>✏️</span>
+                    Editar Custos por Perfil
+                </h2>
+                <button class="modal-close" onclick="fecharModalEdicao()">×</button>
+            </div>
+
+            <div class="edit-grid" id="edit-grid-container">
+                <!-- Cabeçalho -->
+                <div class="edit-row header">
+                    <div>Perfil</div>
+                    <div>Remuneração (R$)</div>
+                    <div>Horas</div>
+                    <div>Overhead (R$)</div>
+                    <div>Ações</div>
+                </div>
+                
+                <!-- Linhas serão inseridas via JavaScript -->
+            </div>
+
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                <button class="btn" onclick="fecharModalEdicao()">Cancelar</button>
+                <button class="btn btn-primary" onclick="salvarEdicoesCustos()">
+                    <span>💾</span>
+                    Salvar Alterações
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sistema Principal (protegido por login) -->
+    <div class="app-wrapper" id="appWrapper" style="display: none;">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="logo-icon">📊</div>
+                <div class="logo-text">
+                    <h1>PricingPro</h1>
+                    <p>Orçamentos Inteligentes</p>
+                </div>
+            </div>
+            <div class="user-menu">
+                <div class="user-avatar" id="userAvatar">JD</div>
+                <div class="user-info">
+                    <div class="user-name" id="userName">João Silva</div>
+                    <div class="user-plan" id="userPerfil">Profissional</div>
+                </div>
+                <span class="google-badge" onclick="abrirModalUsuarios()" style="cursor: pointer;" title="Gerenciar Usuários">
+                    <span>👥</span> Usuários
+                </span>
+                <span class="google-badge" onclick="fazerLogout()" style="cursor: pointer; background: #ef4444;" title="Sair">
+                    <span>🚪</span> Sair
+                </span>
+            </div>
+        </header>
+
+        <!-- Navegação -->
+        <div class="nav-container">
+            <div class="nav-tabs">
+                <button class="nav-tab active" onclick="showTab('input')">
+                    <span>📝</span> Input
+                </button>
+                <button class="nav-tab" onclick="showTab('tabelas')">
+                    <span>📊</span> Tabelas
+                </button>
+                <button class="nav-tab" onclick="showTab('calculo')">
+                    <span>🧮</span> Cálculo
+                </button>
+                <button class="nav-tab" onclick="showTab('output')">
+                    <span>💼</span> Output
+                </button>
+                <button class="nav-tab" onclick="showTab('historico')">
+                    <span>📜</span> Histórico
+                </button>
+            </div>
+        </div>
+
+        <!-- Aba INPUT -->
+        <div id="input" class="tab-content active">
+            <div class="section-card">
+                <div class="card-header">
+                    <h2><span>👥</span> Cliente & Negócio</h2>
+                    <span class="badge">Novo Orçamento</span>
+                </div>
+                
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Cliente</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">👤</span>
+                            <input type="text" class="with-icon" id="cliente_nome" placeholder="Nome do cliente">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Segmento</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">🏢</span>
+                            <input type="text" class="with-icon" id="segmento" placeholder="Segmento">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Tipo</label>
+                        <select id="tipo_cliente">
+                            <option value="novo">🆕 Novo</option>
+                            <option value="recorrente">🔄 Recorrente</option>
+                            <option value="indicacao">⭐ Indicação</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Risco</label>
+                        <select id="risco_inadimplencia">
+                            <option value="baixo">🟢 Baixo</option>
+                            <option value="medio">🟡 Médio</option>
+                            <option value="alto">🔴 Alto</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section-card">
+                <div class="card-header">
+                    <h2><span>🚀</span> Serviço & Escopo</h2>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Produto/Serviço</label>
+                    <select id="produto_servico">
+                        <option value="consultoria">💼 Consultoria Estratégica</option>
+                        <option value="desenvolvimento">💻 Desenvolvimento Web</option>
+                        <option value="design">🎨 Design UI/UX</option>
+                        <option value="marketing">📱 Marketing Digital</option>
+                        <option value="suporte">🔧 Suporte Técnico</option>
+                        <option value="treinamento">📚 Treinamento</option>
+                        <option value="manutencao">⚙️ Manutenção Mensal</option>
+                        <option value="seo">🔍 SEO</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Escopo</label>
+                    <textarea id="escopo" rows="3" placeholder="Descreva o escopo do trabalho..."></textarea>
+                </div>
+
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Complexidade</label>
+                        <select id="complexidade">
+                            <option value="baixa">📊 Baixa (+10%)</option>
+                            <option value="media">📈 Média (+20%)</option>
+                            <option value="alta">📉 Alta (+30%)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Urgência</label>
+                        <select id="urgencia">
+                            <option value="normal">⏱️ Normal</option>
+                            <option value="urgente">⚡ Urgente (+20%)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section-card">
+                <div class="card-header">
+                    <h2><span>💰</span> Modelo de Cobrança</h2>
+                </div>
+                
+                <div class="radio-group">
+                    <div class="radio-card">
+                        <input type="radio" name="modelo_cobranca" value="hora" id="modelo_hora" checked>
+                        <label for="modelo_hora">⏱️ Hora</label>
+                    </div>
+                    <div class="radio-card">
+                        <input type="radio" name="modelo_cobranca" value="fechado" id="modelo_fechado">
+                        <label for="modelo_fechado">📦 Fechado</label>
+                    </div>
+                    <div class="radio-card">
+                        <input type="radio" name="modelo_cobranca" value="retainer" id="modelo_retainer">
+                        <label for="modelo_retainer">🔄 Retainer</label>
+                    </div>
+                    <div class="radio-card">
+                        <input type="radio" name="modelo_cobranca" value="exito" id="modelo_exito">
+                        <label for="modelo_exito">🎯 Êxito</label>
+                    </div>
+                    <div class="radio-card">
+                        <input type="radio" name="modelo_cobranca" value="hibrido" id="modelo_hibrido">
+                        <label for="modelo_hibrido">🔄 Híbrido</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section-card">
+                <div class="card-header">
+                    <h2><span>👥</span> Equipe</h2>
+                </div>
+                
+                <div id="perfis-container"></div>
+                
+                <button class="btn btn-success btn-block" onclick="adicionarPerfil()">
+                    <span>➕</span> Adicionar Perfil
+                </button>
+                
+                <div class="form-group" style="margin-top: 20px;">
+                    <label class="form-label">Buffer de Risco (%)</label>
+                    <input type="number" id="risco_escopo" value="20" min="0" max="100" step="5">
+                </div>
+            </div>
+
+            <div class="section-card">
+                <div class="card-header">
+                    <h2><span>💳</span> Condições Comerciais</h2>
+                </div>
+                
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Entrada (%)</label>
+                        <input type="number" id="entrada" value="0" min="0" max="100">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Parcelas</label>
+                        <input type="number" id="parcelas" value="1" min="1" max="12">
+                    </div>
+                </div>
+
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Desconto (%)</label>
+                        <input type="number" id="desconto" value="0" min="0" max="100">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Parceiro</label>
+                        <select id="parceiro">
+                            <option value="nao">Não</option>
+                            <option value="sim">Sim</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-2">
+                    <div class="form-group">
+                        <label class="form-label">% Parceiro</label>
+                        <input type="number" id="parceiro_percent" value="0" min="0" max="100">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Aplica CS</label>
+                        <select id="aplica_cs">
+                            <option value="sim">Sim (7.5%)</option>
+                            <option value="nao">Não</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-primary" onclick="calcularPrecos()">
+                    <span>⚡</span> Calcular Preços
+                </button>
+                <button class="btn btn-google" onclick="salvarNoGoogleSheets()">
+                    <span>📊</span> Salvar no Sheets
+                </button>
+                <button class="btn btn-clear" onclick="limparFormulario()">
+                    <span>🧹</span> Limpar Formulário
+                </button>
+            </div>
+        </div>
+
+        <!-- Aba TABELAS -->
+        <div id="tabelas" class="tab-content">
+            <div class="section-card">
+                <div class="card-header">
+                    <h2><span>📊</span> Custos por Perfil</h2>
+                    <button class="btn btn-sm" onclick="abrirModalEdicao()">
+                        <span>✏️</span> Editar
+                    </button>
+                </div>
+                
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Perfil</th>
+                                <th>Remuneração</th>
+                                <th>Horas</th>
+                                <th>Overhead</th>
+                                <th>Custo/h</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabela-custos"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid grid-2">
+                <div class="section-card">
+                    <h3 style="margin-bottom: 15px;">🎯 Margens Alvo</h3>
+                    <table>
+                        <tr>
+                            <td><strong>Hora</strong></td>
+                            <td>50-60%</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Fechado</strong></td>
+                            <td>40-55%</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Retainer</strong></td>
+                            <td>45-60%</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Êxito</strong></td>
+                            <td>Mínimo 30%</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div class="section-card">
+                    <h3 style="margin-bottom: 15px;">💰 Impostos</h3>
+                    <div class="form-group">
+                        <label class="form-label">% Impostos</label>
+                        <input type="number" id="percentual_impostos" value="11.33" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">CS Padrão</label>
+                        <input type="number" id="cs_padrao" value="7.5" step="0.1" disabled>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Aba CÁLCULO -->
+        <div id="calculo" class="tab-content">
+            <div class="section-card">
+                <h3 style="margin-bottom: 20px;">📊 Composição de Custos</h3>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Perfil</th>
+                                <th>Horas</th>
+                                <th>Custo/h</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="custos-calculo-body"></tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3"><strong>Custo Total</strong></td>
+                                <td id="custo-total">R$ 0,00</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid grid-3">
+                <div class="section-card">
+                    <div style="text-align: center;">
+                        <div style="font-size: 14px; color: var(--gray-500); margin-bottom: 5px;">Custo MO</div>
+                        <div style="font-size: 24px; font-weight: 700; color: var(--primary);" id="custo-mo">R$ 0,00</div>
+                    </div>
+                </div>
+                <div class="section-card">
+                    <div style="text-align: center;">
+                        <div style="font-size: 14px; color: var(--gray-500); margin-bottom: 5px;">Impostos</div>
+                        <div style="font-size: 24px; font-weight: 700; color: var(--warning);" id="impostos-valor">R$ 0,00</div>
+                    </div>
+                </div>
+                <div class="section-card">
+                    <div style="text-align: center;">
+                        <div style="font-size: 14px; color: var(--gray-500); margin-bottom: 5px;">CS</div>
+                        <div style="font-size: 24px; font-weight: 700; color: var(--accent);" id="cs-valor">R$ 0,00</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Aba OUTPUT -->
+        <div id="output" class="tab-content">
+            <div id="alertas-container"></div>
+
+            <div class="price-grid">
+                <div class="price-card piso">
+                    <div class="price-label">PISO</div>
+                    <div class="price-value" id="preco-piso">R$ 0</div>
+                    <div class="price-description">não vender abaixo</div>
+                </div>
+                <div class="price-card alvo">
+                    <div class="price-label">ALVO</div>
+                    <div class="price-value" id="preco-alvo">R$ 0</div>
+                    <div class="price-description">preço recomendado</div>
+                </div>
+                <div class="price-card premium">
+                    <div class="price-label">PREMIUM</div>
+                    <div class="price-value" id="preco-premium">R$ 0</div>
+                    <div class="price-description">valor agregado</div>
+                </div>
+            </div>
+
+            <div class="section-card">
+                <h3 style="margin-bottom: 20px;">📋 Detalhamento</h3>
+                <div class="grid grid-2">
+                    <div>
+                        <table>
+                            <tr>
+                                <td><strong>Custo Total</strong></td>
+                                <td id="output-custo">R$ 0,00</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Impostos</strong></td>
+                                <td id="output-impostos">R$ 0,00</td>
+                            </tr>
+                            <tr>
+                                <td><strong>CS</strong></td>
+                                <td id="output-cs">R$ 0,00</td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div>
+                        <table>
+                            <tr>
+                                <td><strong>Margem %</strong></td>
+                                <td id="output-margem-pct">0%</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Margem R$</strong></td>
+                                <td id="output-margem-valor">R$ 0,00</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Valor Final</strong></td>
+                                <td id="output-final">R$ 0,00</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Aba HISTÓRICO -->
+        <div id="historico" class="tab-content">
+            <div class="section-card">
+                <div class="card-header">
+                    <h2><span>📜</span> Histórico de Simulações</h2>
+                    <button class="btn btn-danger btn-sm" onclick="limparHistorico()">
+                        <span>🗑️</span> Limpar
+                    </button>
+                </div>
+                
+                <div id="historico-lista"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
